@@ -73,3 +73,11 @@ node --test tools/verify.mjs
 - Firefox 無內建 WebCodecs AAC 編碼器，M4R 選項會明確提示改用 MP3 或 WAV。
 - 轉正（移除 `Beta`）前須依 `webapp-kit/docs/PERSONA-QA.md` 執行 5 角色黑盒假人驗貨並補齊實機測試。
 - **下一步：交由常駐窗口「GH 發布員」單線執行 `gh repo create peterkuo/ring-cut --public`、推送 `main`、啟用 Pages、線上驗收並投遞 `directory-queue`。**
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T13:45:59.239Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/ring-cut（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/ring-cut/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs ring-cut --sync --queue` 投遞至 `webApps` 待合批收錄。
