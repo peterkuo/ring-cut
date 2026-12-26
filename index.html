@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Ring Cut — trim audio waveforms locally, add smooth fade-in and fade-out curves, and export MP3, M4R, or WAV with zero uploads or ads.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ring Cut">
+  <meta property="og:description" content="Trim audio waveforms locally, shape smooth fade-in/out curves, and export MP3, M4R, or WAV in seconds. Zero uploads, zero ads.">
+  <meta property="og:url" content="https://peterkuo.github.io/ring-cut/">
+  <title>Ring Cut</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./vendor/lame.min.js"></script>
+  <script defer src="./encoder.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 5v14M20 5v14"/>
+          <path d="M8 10v4M12 6.5v11M16 9v6"/>
+        </svg>
+        <strong id="appTitle">Ring Cut</strong>
+        <span class="version-group" dir="ltr"><small id="version"></small><small class="byline">by TaiOne</small></span>
+      </div>
+      <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <section class="workbench" id="dropZone" aria-label="Audio workspace">
+      <div class="track-bar">
+        <div class="track-info">
+          <span id="trackName" class="track-name">Sample: Warm Chime</span>
+          <span id="trackMeta" class="track-meta" dir="ltr">00:18.00 · 44.1 kHz · 2 ch</span>
+        </div>
+        <div class="track-actions">
+          <button id="sampleBtn" type="button" class="ghost-btn" data-text="useSample" hidden>Sample</button>
+          <button id="openBtn" type="button" class="secondary-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span data-text="openAudio">Open audio</span>
+          </button>
+          <input id="fileInput" type="file" accept="audio/*,.mp3,.m4a,.m4r,.wav,.ogg,.flac,.aac,.webm,.caf" hidden>
+        </div>
+      </div>
+
+      <div class="stage" id="stage" dir="ltr">
+        <div class="stage-inner" id="stageInner">
+          <canvas id="waveform" role="img" aria-label="Audio waveform trimmer"></canvas>
+          <div class="shade shade-left" id="shadeLeft" aria-hidden="true"></div>
+          <div class="shade shade-right" id="shadeRight" aria-hidden="true"></div>
+          <div class="playhead" id="playhead" aria-hidden="true"></div>
+          <button id="startHandle" type="button" class="handle handle-start" role="slider" aria-label="Trim start handle" aria-valuemin="0" aria-valuemax="18" aria-valuenow="0">
+            <span class="handle-grip" aria-hidden="true"></span>
+          </button>
+          <button id="endHandle" type="button" class="handle handle-end" role="slider" aria-label="Trim end handle" aria-valuemin="0" aria-valuemax="18" aria-valuenow="18">
+            <span class="handle-grip" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="drop-banner" id="dropBanner" hidden>
+          <span data-text="dropHint">Drop an audio file to trim locally</span>
+        </div>
+      </div>
+
+      <div class="time-row" dir="ltr">
+        <label class="time-chip">
+          <span data-text="start">Start</span>
+          <input id="startInput" type="text" inputmode="decimal" value="00:00.00" autocomplete="off" spellcheck="false" aria-label="Start time">
+        </label>
+        <div class="time-chip time-length">
+          <span data-text="length">Length</span>
+          <output id="lenReadout">00:18.00</output>
+        </div>
+        <label class="time-chip">
+          <span data-text="end">End</span>
+          <input id="endInput" type="text" inputmode="decimal" value="00:18.00" autocomplete="off" spellcheck="false" aria-label="End time">
+        </label>
+      </div>
+
+      <div class="transport-row">
+        <div class="transport-group">
+          <button id="loopBtn" type="button" class="tool-btn" aria-pressed="true" aria-label="Loop" title="Loop">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="17 1 21 5 17 9"/>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+              <polyline points="7 23 3 19 7 15"/>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+            </svg>
+          </button>
+          <button id="playBtn" type="button" class="play-btn" aria-label="Play">
+            <svg id="playIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+              <polygon points="7,4 20,12 7,20"/>
+            </svg>
+            <svg id="pauseIcon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" hidden>
+              <rect x="6" y="4" width="4.5" height="16" rx="1"/>
+              <rect x="13.5" y="4" width="4.5" height="16" rx="1"/>
+            </svg>
+          </button>
+          <button id="resetBtn" type="button" class="tool-btn" aria-label="Reset" title="Reset">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+              <polyline points="3 3 3 8 8 8"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="zoom-group" dir="ltr">
+          <button id="zoomOutBtn" type="button" class="tool-btn" aria-label="Zoom out">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="6" y1="12" x2="18" y2="12"/>
+            </svg>
+          </button>
+          <button id="zoomFitBtn" type="button" class="zoom-label" data-text="fit">Fit</button>
+          <button id="zoomInBtn" type="button" class="tool-btn" aria-label="Zoom in">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="12" y1="6" x2="12" y2="18"/>
+              <line x1="6" y1="12" x2="18" y2="12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="fades-card">
+          <label class="fade-item">
+            <span class="fade-head"><span data-text="fadeIn">Fade in</span><output id="fadeInVal" dir="ltr">0.3 s</output></span>
+            <input id="fadeInRange" type="range" min="0" max="5" step="0.1" value="0.3">
+          </label>
+          <label class="fade-item">
+            <span class="fade-head"><span data-text="fadeOut">Fade out</span><output id="fadeOutVal" dir="ltr">1.2 s</output></span>
+            <input id="fadeOutRange" type="range" min="0" max="5" step="0.1" value="1.2">
+          </label>
+        </div>
+
+        <div class="presets-formats">
+          <div class="segmented" role="group" aria-label="Ringtone presets">
+            <button id="preset30" type="button" data-text="preset30">30s</button>
+            <button id="preset40" type="button" data-text="preset40">40s</button>
+            <button id="presetFull" type="button" data-text="full">Full</button>
+          </div>
+          <div class="segmented" role="group" aria-label="Export format">
+            <button id="fmtMp3" type="button" aria-pressed="true">MP3</button>
+            <button id="fmtM4r" type="button" aria-pressed="false">M4R</button>
+            <button id="fmtWav" type="button" aria-pressed="false">WAV</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="export-row">
+        <button id="exportBtn" type="button" class="primary-btn">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span id="exportLabel">Export MP3</span>
+          <small id="exportSize" dir="ltr">~285 KB</small>
+        </button>
+        <div id="progressWrap" class="progress-wrap" hidden>
+          <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+          <span id="progressPct" dir="ltr">0%</span>
+          <button id="cancelExportBtn" type="button" class="ghost-btn" data-text="cancel">Cancel</button>
+        </div>
+      </div>
+
+      <p id="statusNote" class="status-note" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <div class="dialog-head-actions">
+        <button id="shareBtn" type="button" class="ghost-btn share-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="3"/>
+            <circle cx="6" cy="12" r="3"/>
+            <circle cx="18" cy="19" r="3"/>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+          </svg>
+          <span data-text="share">Share</span>
+        </button>
+        <button id="close" class="icon-btn" aria-label="Close">×</button>
+      </div>
+    </form>
+
+    <div class="pref-row">
+      <label for="language" data-text="language">Language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
+
+    <div class="options-block">
+      <h3 data-text="optionsTitle">Audio options</h3>
+      <div class="pref-row">
+        <label for="bitrateSelect" data-text="bitrate">Bitrate</label>
+        <select id="bitrateSelect" dir="ltr">
+          <option value="128">128 kbps</option>
+          <option value="192">192 kbps</option>
+        </select>
+      </div>
+      <label class="check-row">
+        <input id="normalizeToggle" type="checkbox">
+        <span data-text="normalize">Normalize (−0.5 dBFS)</span>
+      </label>
+      <label class="check-row">
+        <input id="zeroCrossToggle" type="checkbox" checked>
+        <span data-text="zeroCross">Snap to zero-crossing</span>
+      </label>
+    </div>
+
+    <div class="guide-section">
+      <p data-guide="guideTrim"></p>
+      <p data-guide="guideFade"></p>
+      <p data-guide="guideFormats"></p>
+      <p data-guide="guidePrivacy"></p>
+    </div>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="ring-cut.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <p class="third-party" data-text="thirdParty"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ring-cut&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastAction" type="button" hidden></button>
+  </div>
+</body>
+</html>
